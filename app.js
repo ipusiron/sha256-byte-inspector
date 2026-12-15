@@ -304,6 +304,7 @@
 
   function recompute() {
     stopPlay();
+    clearCopy();
     state.bytes = null;
     state.chars = null;
     state.stats = null;
@@ -435,6 +436,7 @@
   function goToStep(k, speak, reveal) {
     if (!state.result) return;
     const clamped = Math.max(0, Math.min(totalSteps() - 1, k));
+    if (worksheetCopy) clearCopy();
     state.position = core.stepAt(state.result.blocks, clamped);
     renderPosition(reveal);
     if (speak) announce(positionText());
@@ -511,6 +513,7 @@
     if (!state.result) return;
     const blocks = state.result.blocks;
     const block = state.position.block === null ? blocks - 1 : state.position.block;
+    if (worksheetCopy) clearCopy();
     if (phase === 'pad') state.position = { phase: 'pad', block: 0, index: 0 };
     else if (phase === 'digest') state.position = { phase: 'digest', block: null, index: 0 };
     else state.position = { phase, block, index: phase === 'schedule' ? 16 : 0 };
@@ -1674,7 +1677,24 @@
     return area;
   }
 
-  async function copyText(text) {
+  let copyVersion = 0;
+  let worksheetCopy = false;
+  function clearCopy() {
+    copyVersion += 1;
+    worksheetCopy = false;
+    const area = $('copy-fallback');
+    if (area) {
+      area.hidden = true;
+      area.value = '';
+    }
+    const previous = $('announcement').textContent;
+    if (previous === t('copy.done') || previous === t('copy.failed')) announce('');
+  }
+
+  async function copyText(text, worksheet = false) {
+    clearCopy();
+    worksheetCopy = worksheet;
+    const version = copyVersion;
     let done = false;
     if (window.isSecureContext && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
       try {
@@ -1684,9 +1704,8 @@
         done = false;
       }
     }
+    if (version !== copyVersion) return;
     if (done) {
-      const area = $('copy-fallback');
-      if (area) area.hidden = true;
       announce(t('copy.done'));
       return;
     }
@@ -1981,7 +2000,7 @@
     $('copy-worksheet').addEventListener('click', () => {
       if (!boardsVisible() || state.position.phase !== 'round') return;
       const text = view.worksheet(state.result, traceFor(state.position.block), state.position.index, { lang: language });
-      perform(() => copyText(text));
+      perform(() => copyText(text, true));
     });
     $('compare-input').addEventListener('input', () => {
       state.compare = $('compare-input').value;
@@ -1993,6 +2012,7 @@
    * everything from the state, so the input, the position and the digest stay. */
   function wireHeader() {
     $('lang-toggle').addEventListener('click', () => {
+      clearCopy();
       language = language === 'ja' ? 'en' : 'ja';
       writeStorage(LANG_KEY, language);
       localize();
