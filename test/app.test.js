@@ -275,3 +275,10 @@ test('Live regions are written through setLiveText; the slider speaks on change 
   assert.match(app, /if \(shown === inputErrorShown && box\.firstChild\) return;/, 'the alert is not rebuilt for an unchanged error');
   assert.match(app, /if \(shown === compareShown\) return;/, 'the comparison is not rebuilt when unchanged');
 });
+
+test('copy fallback is cleared on edit and ignores late clipboard results', () => {
+  assert.match(app, /function recompute\(\) \{\s*stopPlay\(\);\s*clearCopy\(\);/);
+  assert.match(app, /function clearCopy\(\) \{[^}]*area\.hidden = true;\s*area\.value = '';/);
+  const copy = app.slice(app.indexOf('async function copyText'), app.indexOf('/* ---- help dialog'));
+  assert.match(copy, /await navigator\.clipboard\.writeText\(text\);[\s\S]+if \(version !== copyVersion\) return;[\s\S]+area\.focus\(\)/);
+});
